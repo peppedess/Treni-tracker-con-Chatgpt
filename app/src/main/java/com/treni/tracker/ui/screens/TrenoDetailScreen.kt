@@ -1,5 +1,18 @@
 package com.treni.tracker.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,17 +25,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,7 +58,7 @@ import com.treni.tracker.ui.components.CardStoricoRitardi
 import com.treni.tracker.ui.components.FermataRow
 import com.treni.tracker.ui.theme.LocalTreniExtraColors
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TrenoDetailScreen(
     numeroTreno: String,
@@ -122,12 +136,22 @@ fun TrenoDetailScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White
                     )
-                    Text(
-                        text = uiState.testoRitardo,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Color.White,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+                    // Il ritardo in evidenza scorre come un contatore quando cambia
+                    AnimatedContent(
+                        targetState = uiState.testoRitardo,
+                        transitionSpec = {
+                            (fadeIn() + slideInVertically { altezza -> altezza / 2 }) togetherWith
+                                (fadeOut() + slideOutVertically { altezza -> -altezza / 2 })
+                        },
+                        label = "testoRitardoHeader"
+                    ) { testo ->
+                        Text(
+                            text = testo,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = Color.White,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
                 }
                 IconButton(onClick = {
                     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -144,11 +168,26 @@ fun TrenoDetailScreen(
                     },
                     enabled = uiState.preferitoAbilitato
                 ) {
-                    Icon(
-                        if (uiState.giaPreferito) Icons.Filled.Star else Icons.Filled.StarBorder,
-                        contentDescription = "Preferito",
-                        tint = Color.White
-                    )
+                    // La stella fa "pop" elastico quando cambia stato
+                    AnimatedContent(
+                        targetState = uiState.giaPreferito,
+                        transitionSpec = {
+                            (scaleIn(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                initialScale = 0.4f
+                            ) + fadeIn()) togetherWith (scaleOut(targetScale = 0.4f) + fadeOut())
+                        },
+                        label = "stellaPreferito"
+                    ) { preferito ->
+                        Icon(
+                            if (preferito) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            contentDescription = "Preferito",
+                            tint = Color.White
+                        )
+                    }
                 }
             }
         }
@@ -160,20 +199,39 @@ fun TrenoDetailScreen(
             )
         }
 
-        if (uiState.caricamento) {
+        // Il LoadingIndicator espressivo appare e scompare con una molla
+        AnimatedVisibility(
+            visible = uiState.caricamento,
+            enter = fadeIn() + expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ),
+            exit = fadeOut() + shrinkVertically()
+        ) {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                LoadingIndicator(modifier = Modifier.padding(16.dp))
             }
         }
+
+        // Indice della fermata corrente: l'ultima gia' passata dal treno.
+        // Il suo pallino pulsa nella timeline.
+        val indiceCorrente = uiState.fermate.indexOfLast { it.passata }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            items(uiState.fermate.size) { index ->
+            itemsIndexed(
+                uiState.fermate,
+                key = { _, fermata -> fermata.stazione }
+            ) { index, fermata ->
                 FermataRow(
-                    fermata = uiState.fermate[index],
-                    isUltima = index == uiState.fermate.size - 1
+                    fermata = fermata,
+                    isUltima = index == uiState.fermate.lastIndex,
+                    isCorrente = index == indiceCorrente,
+                    modifier = Modifier.animateItem()
                 )
             }
         }

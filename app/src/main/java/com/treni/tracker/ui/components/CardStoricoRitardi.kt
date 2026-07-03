@@ -1,5 +1,10 @@
 package com.treni.tracker.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +19,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,9 +34,9 @@ import com.treni.tracker.ui.theme.LocalTreniExtraColors
 
 /**
  * Card statistiche storico ritardi: tre metriche affiancate con numero
- * grande in evidenza e etichetta sotto, invece di un blocco di testo
- * concatenato. Il colore della percentuale di ritardo segue la stessa
- * semantica delle card treno (verde/giallo/rosso secondo gravità).
+ * grande in evidenza e etichetta sotto. All'apertura i numeri "contano"
+ * da zero al valore reale, e il colore della percentuale attraversa le
+ * soglie semantiche (verde/giallo/rosso) durante il conteggio.
  */
 @Composable
 fun CardStoricoRitardi(
@@ -35,11 +45,38 @@ fun CardStoricoRitardi(
 ) {
     val extraColors = LocalTreniExtraColors.current
 
-    val coloreRitardo: Color = when {
-        statistiche.percentualeRitardo >= 50 -> extraColors.statusLate
-        statistiche.percentualeRitardo >= 20 -> extraColors.cardPendingOn
+    // All'apertura della schermata i contatori partono da zero
+    var avviato by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { avviato = true }
+
+    val corseAnimate by animateIntAsState(
+        targetValue = if (avviato) statistiche.numCorse else 0,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "contatoreCorse"
+    )
+    val ritardoMedioAnimato by animateFloatAsState(
+        targetValue = if (avviato) statistiche.ritardoMedio.toFloat() else 0f,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "contatoreRitardoMedio"
+    )
+    val percAnimata by animateIntAsState(
+        targetValue = if (avviato) statistiche.percentualeRitardo else 0,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "contatorePercentuale"
+    )
+
+    // Il colore segue il valore animato, cosi' attraversa le soglie
+    // durante il conteggio invece di scattare al colore finale
+    val coloreTargetRitardo: Color = when {
+        percAnimata >= 50 -> extraColors.statusLate
+        percAnimata >= 20 -> extraColors.cardPendingOn
         else -> extraColors.statusOntime
     }
+    val coloreRitardo by animateColorAsState(
+        targetValue = coloreTargetRitardo,
+        animationSpec = tween(durationMillis = 300),
+        label = "coloreRitardo"
+    )
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -60,7 +97,7 @@ fun CardStoricoRitardi(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 StatisticaSingola(
-                    valore = "${statistiche.numCorse}",
+                    valore = "$corseAnimate",
                     etichetta = "corse",
                     colore = MaterialTheme.colorScheme.onSurface
                 )
@@ -74,7 +111,7 @@ fun CardStoricoRitardi(
                 )
 
                 StatisticaSingola(
-                    valore = "%.1f".format(statistiche.ritardoMedio),
+                    valore = "%.1f".format(ritardoMedioAnimato),
                     etichetta = "min medi",
                     colore = MaterialTheme.colorScheme.onSurface
                 )
@@ -88,7 +125,7 @@ fun CardStoricoRitardi(
                 )
 
                 StatisticaSingola(
-                    valore = "${statistiche.percentualeRitardo}%",
+                    valore = "$percAnimata%",
                     etichetta = "in ritardo",
                     colore = coloreRitardo
                 )
