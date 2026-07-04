@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
 
-        Notifier.creaCanale(this)
+        Notifier.creaCanali(this)
         chiediPermessoNotifiche()
         pianificaControlloPeriodico()
 

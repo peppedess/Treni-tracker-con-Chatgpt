@@ -14,6 +14,7 @@ import com.treni.tracker.data.TrenoPreferito
 import com.treni.tracker.network.TrainCandidate
 import com.treni.tracker.network.TrainResult
 import com.treni.tracker.network.ViaggiaTrenoClient
+import com.treni.tracker.notification.Notifier
 import com.treni.tracker.worker.TrainCheckWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -165,6 +166,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun rimuoviTreno(treno: TrenoMonitorato) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { dao.rimuovi(treno.id) }
+            // Se c'era una notifica "viaggio live" per questo treno, va rimossa
+            Notifier.annullaViaggioLive(getApplication(), treno.id.toInt())
         }
     }
 

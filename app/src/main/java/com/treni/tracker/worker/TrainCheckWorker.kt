@@ -61,6 +61,7 @@ class TrainCheckWorker(
                         treno.stazioneDestinazioneNome,
                         treno.timestampMs
                     )
+                    Notifier.annullaViaggioLive(applicationContext, treno.id.toInt())
                     dao.rimuovi(treno.id)
                     return
                 }
@@ -103,6 +104,27 @@ class TrainCheckWorker(
                     dao.aggiornaStato(treno.id, ritardoAttuale, ultimaStazioneRilevata, indiceFermataCorrente, totaleFermate, stato.categoria)
                 }
 
+                // Notifica "viaggio live" (Android 16 Live Updates): progresso
+                // persistente nella tendina finche' il treno e' in corsa,
+                // aggiornata a ogni ciclo del worker
+                val prossimaFermata = stato.fermate.firstOrNull { !it.passata }?.stazione
+                if (totaleFermate != null && indiceFermataCorrente != null && indiceFermataCorrente > 0) {
+                    Notifier.notificaViaggioLive(
+                        applicationContext,
+                        treno.id.toInt(),
+                        treno.numeroTreno,
+                        ritardoAttuale,
+                        ultimaStazioneRilevata,
+                        prossimaFermata,
+                        indiceFermataCorrente,
+                        totaleFermate,
+                        treno.stazioneDestinazioneNome,
+                        treno.stazionePartenzaCod,
+                        treno.stazionePartenzaNome,
+                        treno.timestampMs
+                    )
+                }
+
                 // Se l'ultima fermata della corsa è stata raggiunta ed è la destinazione, fine monitoraggio
                 val ultimaFermata = stato.fermate.lastOrNull()
                 if (ultimaFermata != null && ultimaFermata.passata && ultimaFermata.stazione == stato.stazioneDestinazione) {
@@ -117,6 +139,7 @@ class TrainCheckWorker(
                         treno.stazioneDestinazioneNome,
                         treno.timestampMs
                     )
+                    Notifier.annullaViaggioLive(applicationContext, treno.id.toInt())
                     dao.rimuovi(treno.id)
                 }
             }
