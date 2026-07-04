@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,11 +47,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.treni.tracker.ui.TrenoDetailViewModel
@@ -72,6 +78,23 @@ fun TrenoDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val extraColors = LocalTreniExtraColors.current
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val statoLista = rememberLazyListState()
+    var scrollInizialeFatto by remember { mutableStateOf(false) }
+
+    // Al primo caricamento delle fermate, scorre automaticamente fino
+    // alla fermata corrente (quella col pallino pulsante), lasciando
+    // una fermata di contesto sopra. Solo una volta: poi il controllo
+    // dello scroll resta all'utente.
+    LaunchedEffect(uiState.fermate) {
+        if (!scrollInizialeFatto && uiState.fermate.isNotEmpty()) {
+            val indice = uiState.fermate.indexOfLast { it.passata }
+            if (indice >= 2) {
+                statoLista.animateScrollToItem(indice - 1)
+            }
+            scrollInizialeFatto = true
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.inizializza(numeroTreno, stazionePartenzaCod, stazionePartenzaNome, stazioneDestinazioneNome, timestampMs)
@@ -164,6 +187,7 @@ fun TrenoDetailScreen(
                 }
                 IconButton(
                     onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         viewModel.alternaPreferito(numeroTreno, stazionePartenzaCod, stazionePartenzaNome, stazioneDestinazioneNome)
                     },
                     enabled = uiState.preferitoAbilitato
@@ -220,6 +244,7 @@ fun TrenoDetailScreen(
         val indiceCorrente = uiState.fermate.indexOfLast { it.passata }
 
         LazyColumn(
+            state = statoLista,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
         ) {

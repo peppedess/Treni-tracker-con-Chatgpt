@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -51,7 +52,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,6 +73,11 @@ fun TabelloneScreen(
     val uiState by viewModel.uiState.collectAsState()
     val extraColors = LocalTreniExtraColors.current
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+
+    // La toolbar si nasconde scorrendo in giu' e riappare risalendo
+    val comportamentoToolbar =
+        FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = FloatingToolbarExitDirection.Bottom)
 
     var testoStazione by remember { mutableStateOf("") }
     var tabSelezionata by remember { mutableStateOf(0) }
@@ -83,6 +92,7 @@ fun TabelloneScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .nestedScroll(comportamentoToolbar)
             .background(extraColors.surfaceTratta)
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
@@ -318,21 +328,31 @@ fun TabelloneScreen(
         ) {
             HorizontalFloatingToolbar(
                 expanded = true,
-                colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
+                colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+                scrollBehavior = comportamentoToolbar
             ) {
-                TextButton(onClick = { tabSelezionata = 0 }) {
+                TextButton(onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    tabSelezionata = 0
+                }) {
                     Text(
                         text = "Partenze",
                         fontWeight = if (tabSelezionata == 0) FontWeight.Bold else FontWeight.Normal
                     )
                 }
-                TextButton(onClick = { tabSelezionata = 1 }) {
+                TextButton(onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    tabSelezionata = 1
+                }) {
                     Text(
                         text = "Arrivi",
                         fontWeight = if (tabSelezionata == 1) FontWeight.Bold else FontWeight.Normal
                     )
                 }
-                IconButton(onClick = { viewModel.aggiornaManualmente() }) {
+                IconButton(onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.aggiornaManualmente()
+                }) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Aggiorna")
                 }
             }
