@@ -20,9 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,10 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.treni.tracker.data.TrenoMonitorato
@@ -61,14 +60,17 @@ private fun statoVisivoPer(ritardo: Int?): StatoVisivo {
 /**
  * Card di un treno monitorato: sfondo gradient pieno coordinato allo stato
  * (ritardo/anticipo/in orario/in attesa), numero treno, tratta, stato compatto,
- * e barra di avanzamento del percorso se i dati sono disponibili.
+ * e avanzamento del percorso come onda espressiva se i dati sono disponibili.
  *
  * Tocchi espressivi:
  * - "squish" elastico alla pressione (scala con molla)
  * - i colori del gradiente sfumano dolcemente quando lo stato cambia
  *   (es. da "in orario" a ritardo) invece di scattare
  * - il testo dello stato scorre verso l'alto come un contatore quando cambia
+ * - il progresso del percorso e' una WavyProgressIndicator: l'onda che
+ *   avanza richiama il viaggio in corso
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TrenoCard(
     treno: TrenoMonitorato,
@@ -182,15 +184,15 @@ fun TrenoCard(
                     animationSpec = androidx.compose.animation.core.tween(durationMillis = 600),
                     label = "progressoPercorso"
                 )
-                LinearProgressIndicator(
+                // Onda espressiva: l'ampiezza e il movimento richiamano
+                // il viaggio in corso. Niente clip: taglierebbe l'onda.
+                LinearWavyProgressIndicator(
                     progress = { progressoAnimato },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 16.dp)
-                        .clip(RoundedCornerShape(3.dp)),
+                        .padding(top = 16.dp),
                     color = coloreTesto,
-                    trackColor = coloreTesto.copy(alpha = 0.2f),
-                    strokeCap = StrokeCap.Round
+                    trackColor = coloreTesto.copy(alpha = 0.2f)
                 )
             }
         }
