@@ -14,13 +14,33 @@ android {
         applicationId = "com.treni.tracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // versionCode legato al numero di run di GitHub Actions:
+        // ogni build CI ha un numero crescente, cosi' l'APK si installa
+        // sempre come aggiornamento del precedente
+        val numeroBuild = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toIntOrNull() ?: 1
+        versionCode = numeroBuild
+        versionName = "1.0.$numeroBuild"
+    }
+
+    // Keystore persistente committato nel repo: firma identica a ogni
+    // build, cosi' l'APK scaricato da Actions si installa come update.
+    // NB: keystore di comodo per uso personale, NON usarlo per il Play Store.
+    signingConfigs {
+        create("condivisa") {
+            storeFile = rootProject.file("keystore/treni.keystore")
+            storePassword = "treni-tracker"
+            keyAlias = "treni"
+            keyPassword = "treni-tracker"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("condivisa")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("condivisa")
         }
     }
 
