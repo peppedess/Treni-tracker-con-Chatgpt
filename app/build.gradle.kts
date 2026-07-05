@@ -79,6 +79,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.9.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
+    // Widget home screen in Jetpack Glance (Compose per widget)
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.appcompat:appcompat:1.7.0")

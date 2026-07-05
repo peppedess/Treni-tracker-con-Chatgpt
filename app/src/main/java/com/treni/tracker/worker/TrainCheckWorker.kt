@@ -1,6 +1,7 @@
 package com.treni.tracker.worker
 
 import android.content.Context
+import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.treni.tracker.data.AppDatabase
@@ -30,7 +31,7 @@ class TrainCheckWorker(
         }
 
         // Aggiorna il widget home screen con i dati appena raccolti
-        com.treni.tracker.widget.TrenoWidgetProvider.aggiornaTutti(applicationContext)
+        com.treni.tracker.widget.TrenoWidget().updateAll(applicationContext)
 
         Result.success()
     }

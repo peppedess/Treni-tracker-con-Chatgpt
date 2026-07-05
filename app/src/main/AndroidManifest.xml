@@ -47,7 +47,7 @@
             android:parentActivityName=".ui.MainActivity" />
 
         <receiver
-            android:name=".widget.TrenoWidgetProvider"
+            android:name=".widget.TrenoWidgetReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
