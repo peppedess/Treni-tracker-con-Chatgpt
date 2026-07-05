@@ -148,6 +148,10 @@ object Notifier {
             .setStyle(stile)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            // La Now Bar di Samsung vive sulla lock screen: dichiariamo
+            // esplicitamente visibilita' pubblica e categoria "progresso"
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setRequestPromotedOngoing(true)
             .setShortCriticalText(testoChip)
             .setContentIntent(pendingIntent)
