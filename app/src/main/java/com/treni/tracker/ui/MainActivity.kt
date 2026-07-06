@@ -7,7 +7,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.compose.rememberNavController
@@ -17,6 +20,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.treni.tracker.notification.Notifier
+import com.treni.tracker.ui.components.DialogSceltaTema
 import com.treni.tracker.ui.theme.TreniTrackerTheme
 import com.treni.tracker.util.ThemeManager
 import com.treni.tracker.worker.TrainCheckWorker
@@ -49,10 +53,26 @@ class MainActivity : ComponentActivity() {
         setContent {
             TreniTrackerTheme {
                 val navController = rememberNavController()
+
+                // Stato del dialogo scelta tema (Compose, non piu' di sistema)
+                var mostraDialogoTema by remember { mutableStateOf(false) }
+
                 TreniNavGraph(
                     navController = navController,
-                    onApriSceltaTema = { mostraSceltaTema() }
+                    onApriSceltaTema = { mostraDialogoTema = true }
                 )
+
+                if (mostraDialogoTema) {
+                    DialogSceltaTema(
+                        temaCorrente = ThemeManager.leggiTema(this),
+                        onConferma = { scelta ->
+                            mostraDialogoTema = false
+                            ThemeManager.salvaTema(this, scelta)
+                            recreate()
+                        },
+                        onAnnulla = { mostraDialogoTema = false }
+                    )
+                }
             }
         }
     }
@@ -81,19 +101,5 @@ class MainActivity : ComponentActivity() {
             ExistingPeriodicWorkPolicy.KEEP,
             request
         )
-    }
-
-    private fun mostraSceltaTema() {
-        val opzioni = arrayOf("Sistema (automatico)", "Sempre chiaro", "Sempre scuro")
-        val temaAttuale = ThemeManager.leggiTema(this)
-        AlertDialog.Builder(this)
-            .setTitle("Tema dell'app")
-            .setSingleChoiceItems(opzioni, temaAttuale) { dialog, scelta ->
-                ThemeManager.salvaTema(this, scelta)
-                dialog.dismiss()
-                recreate()
-            }
-            .setNegativeButton("Annulla", null)
-            .show()
     }
 }
