@@ -2,6 +2,7 @@ package com.treni.tracker.worker
 
 import android.content.Context
 import androidx.glance.appwidget.updateAll
+import com.treni.tracker.wear.WearSync
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.treni.tracker.data.AppDatabase
@@ -32,6 +33,15 @@ class TrainCheckWorker(
 
         // Aggiorna il widget home screen con i dati appena raccolti
         com.treni.tracker.widget.TrenoWidget().updateAll(applicationContext)
+
+        // Sincronizza lo stato corrente col Galaxy Watch (se presente).
+        // Fire-and-forget: se l'orologio non c'e' o non e' raggiungibile,
+        // il Data Layer conserva l'ultimo dato per la riconnessione.
+        try {
+            WearSync.inviaTreni(applicationContext, dao.getTreniAttivi())
+        } catch (e: Exception) {
+            // orologio non disponibile: si ignora
+        }
 
         Result.success()
     }

@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "TreniTracker"
 include(":app")
+include(":wear")
