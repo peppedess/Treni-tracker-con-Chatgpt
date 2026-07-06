@@ -10,6 +10,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -90,14 +93,20 @@ import com.treni.tracker.ui.components.TrenoCard
 import com.treni.tracker.ui.theme.LocalTreniExtraColors
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalSharedTransitionApi::class
+)
 @Composable
 fun HomeScreen(
     onApriDettaglio: (Long, String, String, String, String?, Long) -> Unit,
     onApriRicercaTratta: () -> Unit,
     onApriTabellone: () -> Unit,
     onApriSceltaTema: () -> Unit,
-    viewModel: HomeViewModel = viewModel()
+    viewModel: HomeViewModel = viewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val evento by viewModel.evento.collectAsState()
@@ -455,7 +464,9 @@ fun HomeScreen(
                                                 treno.timestampMs
                                             )
                                         },
-                                        onRimuovi = { viewModel.rimuoviTreno(treno) }
+                                        onRimuovi = { viewModel.rimuoviTreno(treno) },
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedVisibilityScope = animatedVisibilityScope
                                     )
                                 }
                             }

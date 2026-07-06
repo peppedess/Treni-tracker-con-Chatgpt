@@ -1,6 +1,9 @@
 package com.treni.tracker.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -70,13 +73,15 @@ private fun statoVisivoPer(ritardo: Int?): StatoVisivo {
  * - il progresso del percorso e' una WavyProgressIndicator: l'onda che
  *   avanza richiama il viaggio in corso
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun TrenoCard(
     treno: TrenoMonitorato,
     onClick: () -> Unit,
     onRimuovi: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val stato = statoVisivoPer(treno.ultimoRitardo)
     val shape = RoundedCornerShape(28.dp)
@@ -99,9 +104,25 @@ fun TrenoCard(
         label = "scalaCard"
     )
 
+    // Se gli scope della transizione condivisa sono disponibili, la card
+    // viene marcata con sharedBounds: durante Home -> Dettaglio le sue
+    // bounds si trasformano con continuita' in quelle dell'header del
+    // dettaglio (container transform). Chiave legata al numero treno.
+    val modifierCondiviso = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "treno-${treno.numeroTreno}"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else {
+        Modifier
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .then(modifierCondiviso)
             .graphicsLayer {
                 scaleX = scala
                 scaleY = scala

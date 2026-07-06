@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -57,15 +59,20 @@ object Rotte {
 
 private const val DURATA_MOLLA = Spring.StiffnessMediumLow
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun TreniNavGraph(
     navController: NavHostController,
     onApriSceltaTema: () -> Unit
 ) {
-    NavHost(
-        navController = navController,
-        startDestination = Rotte.HOME
-    ) {
+    // SharedTransitionLayout avvolge il NavHost: fornisce lo scope che
+    // permette alla card del treno di espandersi nel dettaglio (container
+    // transform) durante la navigazione Home -> Dettaglio.
+    SharedTransitionLayout {
+        NavHost(
+            navController = navController,
+            startDestination = Rotte.HOME
+        ) {
         composable(
             route = Rotte.HOME,
             // La Home rientra dal fondo quando si torna indietro dalle altre
@@ -80,7 +87,9 @@ fun TreniNavGraph(
                 },
                 onApriRicercaTratta = { navController.navigate(Rotte.RICERCA_TRATTA) },
                 onApriTabellone = { navController.navigate(Rotte.TABELLONE) },
-                onApriSceltaTema = onApriSceltaTema
+                onApriSceltaTema = onApriSceltaTema,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this@composable
             )
         }
 
@@ -120,8 +129,11 @@ fun TreniNavGraph(
                 stazionePartenzaNome = Uri.decode(args.getString(Rotte.ARG_NOME_PARTENZA) ?: ""),
                 stazioneDestinazioneNome = nomeDestRaw.takeIf { it != "-" },
                 timestampMs = args.getLong(Rotte.ARG_TIMESTAMP),
-                onIndietro = { navController.popBackStack() }
+                onIndietro = { navController.popBackStack() },
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this@composable
             )
+            }
         }
     }
 }

@@ -1,6 +1,9 @@
 package com.treni.tracker.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -64,7 +67,11 @@ import com.treni.tracker.ui.components.CardStoricoRitardi
 import com.treni.tracker.ui.components.FermataRow
 import com.treni.tracker.ui.theme.LocalTreniExtraColors
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalSharedTransitionApi::class
+)
 @Composable
 fun TrenoDetailScreen(
     numeroTreno: String,
@@ -73,7 +80,9 @@ fun TrenoDetailScreen(
     stazioneDestinazioneNome: String?,
     timestampMs: Long,
     onIndietro: () -> Unit,
-    viewModel: TrenoDetailViewModel = viewModel()
+    viewModel: TrenoDetailViewModel = viewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val extraColors = LocalTreniExtraColors.current
@@ -125,10 +134,24 @@ fun TrenoDetailScreen(
             )
         )
 
+        // Stessa chiave della TrenoCard in Home: l'header eredita le bounds
+        // della card e le espande (container transform).
+        val headerCondiviso = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+            with(sharedTransitionScope) {
+                Modifier.sharedBounds(
+                    rememberSharedContentState(key = "treno-$numeroTreno"),
+                    animatedVisibilityScope = animatedVisibilityScope
+                )
+            }
+        } else {
+            Modifier
+        }
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(20.dp)
+                .then(headerCondiviso),
             shape = RoundedCornerShape(topStart = 40.dp, topEnd = 24.dp, bottomEnd = 40.dp, bottomStart = 24.dp),
             shadowElevation = 4.dp,
             color = Color.Transparent
