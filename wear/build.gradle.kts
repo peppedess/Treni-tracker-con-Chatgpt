@@ -58,6 +58,7 @@ kotlin {
 dependencies {
     implementation("androidx.wear.compose:compose-material:1.4.1")
     implementation("androidx.wear.compose:compose-foundation:1.4.1")
+    implementation("androidx.wear:wear-ongoing:1.0.0")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("com.google.android.gms:play-services-wearable:18.2.0")

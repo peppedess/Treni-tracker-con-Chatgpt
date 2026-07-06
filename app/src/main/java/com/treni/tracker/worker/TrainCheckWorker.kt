@@ -27,8 +27,13 @@ class TrainCheckWorker(
         val dao = db.trenoDao()
         val treni = dao.getTreniAttivi()
 
+        // Raccoglie lo snapshot per l'orologio: chi produce dati di viaggio
+        // ricchi (prossima fermata, in-viaggio) li mette qui, gli altri
+        // vengono aggiunti in forma base dopo il ciclo.
+        val snapshotWear = LinkedHashMap<Long, com.treni.tracker.wear.TrenoWear>()
+
         for (treno in treni) {
-            controllaTreno(treno)
+            controllaTreno(treno, snapshotWear)
         }
 
         // Aggiorna il widget home screen con i dati appena raccolti
@@ -38,7 +43,10 @@ class TrainCheckWorker(
         // Fire-and-forget: se l'orologio non c'e' o non e' raggiungibile,
         // il Data Layer conserva l'ultimo dato per la riconnessione.
         try {
-            WearSync.inviaTreni(applicationContext, dao.getTreniAttivi())
+            val perOrologio = dao.getTreniAttivi().map { t ->
+                snapshotWear[t.id] ?: WearSync.daMonitorato(t)
+            }
+            WearSync.inviaTreni(applicationContext, perOrologio)
         } catch (e: Exception) {
             // orologio non disponibile: si ignora
         }
@@ -46,7 +54,10 @@ class TrainCheckWorker(
         Result.success()
     }
 
-    private suspend fun controllaTreno(treno: TrenoMonitorato) {
+    private suspend fun controllaTreno(
+        treno: TrenoMonitorato,
+        snapshotWear: MutableMap<Long, com.treni.tracker.wear.TrenoWear>
+    ) {
         val db = AppDatabase.getInstance(applicationContext)
         val dao = db.trenoDao()
 
@@ -119,6 +130,23 @@ class TrainCheckWorker(
                 // persistente nella tendina finche' il treno e' in corsa,
                 // aggiornata a ogni ciclo del worker
                 val prossimaFermata = stato.fermate.firstOrNull { !it.passata }?.stazione
+                val inViaggio = indiceFermataCorrente != null && indiceFermataCorrente > 0 &&
+                    (totaleFermate == null || indiceFermataCorrente < totaleFermate)
+
+                // Snapshot ricco per l'orologio
+                snapshotWear[treno.id] = com.treni.tracker.wear.TrenoWear(
+                    numeroTreno = treno.numeroTreno,
+                    partenza = treno.stazionePartenzaNome,
+                    destinazione = treno.stazioneDestinazioneNome,
+                    ritardo = ritardoAttuale,
+                    ultimaStazione = ultimaStazioneRilevata,
+                    categoria = stato.categoria,
+                    indiceFermata = indiceFermataCorrente,
+                    fermateTotali = totaleFermate,
+                    prossimaFermata = prossimaFermata,
+                    inViaggio = inViaggio
+                )
+
                 if (totaleFermate != null && indiceFermataCorrente != null && indiceFermataCorrente > 0) {
                     Notifier.notificaViaggioLive(
                         applicationContext,

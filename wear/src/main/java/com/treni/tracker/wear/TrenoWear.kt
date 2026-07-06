@@ -14,7 +14,9 @@ data class TrenoWear(
     val ultimaStazione: String?,
     val categoria: String?,
     val indiceFermata: Int?,
-    val fermateTotali: Int?
+    val fermateTotali: Int?,
+    val prossimaFermata: String? = null,
+    val inViaggio: Boolean = false
 )
 
 @Serializable

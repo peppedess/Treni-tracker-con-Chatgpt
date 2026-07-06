@@ -3,6 +3,8 @@
 
     <uses-feature android:name="android.hardware.type.watch" />
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:label="Treni Tracker"
         android:icon="@drawable/ic_launcher_wear"
@@ -25,5 +27,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Riceve i dati dal telefono in background, anche ad app chiusa -->
+        <service
+            android:name=".TreniListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/treni_tracker" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

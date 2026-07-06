@@ -21,7 +21,9 @@ data class TrenoWear(
     val ultimaStazione: String?,
     val categoria: String?,
     val indiceFermata: Int?,
-    val fermateTotali: Int?
+    val fermateTotali: Int?,
+    val prossimaFermata: String? = null,
+    val inViaggio: Boolean = false
 )
 
 @Serializable
@@ -46,20 +48,28 @@ object WearSync {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun inviaTreni(context: Context, treni: List<TrenoMonitorato>) {
+    /**
+     * Costruisce un TrenoWear "base" a partire dall'entita' Room, usato per i
+     * treni che nel ciclo corrente non hanno prodotto dati di viaggio ricchi
+     * (es. non ancora partiti). Chi ha i dati di andamento usa direttamente
+     * il costruttore di TrenoWear con prossimaFermata e inViaggio.
+     */
+    fun daMonitorato(t: TrenoMonitorato): TrenoWear = TrenoWear(
+        numeroTreno = t.numeroTreno,
+        partenza = t.stazionePartenzaNome,
+        destinazione = t.stazioneDestinazioneNome,
+        ritardo = t.ultimoRitardo,
+        ultimaStazione = t.ultimaStazioneNotificata,
+        categoria = t.categoria,
+        indiceFermata = t.indiceFermataCorrente,
+        fermateTotali = t.numeroFermateTotali,
+        prossimaFermata = null,
+        inViaggio = false
+    )
+
+    fun inviaTreni(context: Context, treni: List<TrenoWear>) {
         val payload = TreniWearPayload(
-            treni = treni.map {
-                TrenoWear(
-                    numeroTreno = it.numeroTreno,
-                    partenza = it.stazionePartenzaNome,
-                    destinazione = it.stazioneDestinazioneNome,
-                    ritardo = it.ultimoRitardo,
-                    ultimaStazione = it.ultimaStazioneNotificata,
-                    categoria = it.categoria,
-                    indiceFermata = it.indiceFermataCorrente,
-                    fermateTotali = it.numeroFermateTotali
-                )
-            },
+            treni = treni,
             aggiornatoIl = System.currentTimeMillis()
         )
 
