@@ -1,12 +1,15 @@
 package com.treni.tracker.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,8 +23,11 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.treni.tracker.notification.Notifier
+import com.treni.tracker.ui.components.DialogAggiornamento
 import com.treni.tracker.ui.components.DialogSceltaTema
 import com.treni.tracker.ui.theme.TreniTrackerTheme
+import com.treni.tracker.update.Aggiornamento
+import com.treni.tracker.update.UpdateChecker
 import com.treni.tracker.util.ThemeManager
 import com.treni.tracker.worker.TrainCheckWorker
 import java.util.concurrent.TimeUnit
@@ -57,6 +63,14 @@ class MainActivity : ComponentActivity() {
                 // Stato del dialogo scelta tema (Compose, non piu' di sistema)
                 var mostraDialogoTema by remember { mutableStateOf(false) }
 
+                // Controllo aggiornamenti all'avvio: se su GitHub c'e' una
+                // release piu' recente di quella installata, mostra il dialogo.
+                // Best-effort: in assenza di rete o release, non succede nulla.
+                var aggiornamento by remember { mutableStateOf<Aggiornamento?>(null) }
+                LaunchedEffect(Unit) {
+                    aggiornamento = UpdateChecker.controlla(this@MainActivity)
+                }
+
                 TreniNavGraph(
                     navController = navController,
                     onApriSceltaTema = { mostraDialogoTema = true }
@@ -71,6 +85,20 @@ class MainActivity : ComponentActivity() {
                             recreate()
                         },
                         onAnnulla = { mostraDialogoTema = false }
+                    )
+                }
+
+                aggiornamento?.let { agg ->
+                    DialogAggiornamento(
+                        aggiornamento = agg,
+                        onScarica = {
+                            aggiornamento = null
+                            // Apre il link all'APK nel browser: l'utente lo
+                            // scarica e lo installa come aggiornamento (stessa
+                            // firma, quindi niente disinstallazione).
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(agg.urlApk)))
+                        },
+                        onPiuTardi = { aggiornamento = null }
                     )
                 }
             }

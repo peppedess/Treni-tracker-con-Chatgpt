@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# Serve per creare la Release con l'APK allegato (softprops/action-gh-release)
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,6 +31,12 @@ jobs:
       - name: Build APK telefono (debug + release) e watch
         run: gradle :app:assembleDebug :app:assembleRelease :wear:assembleRelease --no-daemon
 
+      - name: Rinomina APK con la versione
+        run: |
+          mkdir -p release-apk
+          cp app/build/outputs/apk/release/app-release.apk "release-apk/treni-tracker-v${GITHUB_RUN_NUMBER}.apk"
+          cp wear/build/outputs/apk/release/wear-release.apk "release-apk/treni-tracker-wear-v${GITHUB_RUN_NUMBER}.apk"
+
       - name: Carica APK telefono release
         uses: actions/upload-artifact@v4
         with:
@@ -44,3 +54,19 @@ jobs:
         with:
           name: treni-tracker-apk-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # Crea una Release pubblica con tag v<numero-run> e gli APK allegati.
+      # L'app legge questa release via API releases/latest per l'aggiornamento
+      # in-app: il tag termina col numero di build, confrontato col versionCode.
+      - name: Pubblica Release con APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Treni Tracker v${{ github.run_number }}
+          body: |
+            Build automatica #${{ github.run_number }}.
+            Scarica **treni-tracker-v${{ github.run_number }}.apk** per il telefono
+            e installalo: si aggiorna sopra la versione precedente senza disinstallare.
+          files: |
+            release-apk/treni-tracker-v${{ github.run_number }}.apk
+            release-apk/treni-tracker-wear-v${{ github.run_number }}.apk
