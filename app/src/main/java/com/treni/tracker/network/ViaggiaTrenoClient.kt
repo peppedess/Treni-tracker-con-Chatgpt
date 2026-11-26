@@ -1,12 +1,16 @@
 package com.treni.tracker.network
 
+import android.util.Log
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
+
+private const val TAG_API = "ViaggiaTrenoAPI"
 
 /**
  * Client per le API non ufficiali di ViaggiaTreno (Trenitalia/RFI).
@@ -82,9 +86,32 @@ sealed class TrainResult<out T> {
 
 class ViaggiaTrenoClient {
 
+    // Header di un browser reale, applicati a ogni richiesta. ViaggiaTreno
+    // dietro CDN rifiuta le chiamate con lo User-Agent di default di OkHttp.
+    private val headerBrowser = Interceptor { chain ->
+        val richiesta = chain.request().newBuilder()
+            .header(
+                "User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            )
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Accept-Language", "it-IT,it;q=0.9")
+            .header("Referer", "http://www.viaggiatreno.it/infomobilita/index.jsp")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .build()
+        chain.proceed(richiesta)
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
+        // ViaggiaTreno ha iniziato a rifiutare le richieste senza uno
+        // User-Agent da browser (misura anti-bot del CDN): senza questi
+        // header il server risponde con un errore e l'app non trova piu'
+        // nessun treno. L'interceptor aggiunge a OGNI chiamata gli header
+        // che manderebbe un browser reale, in un punto solo.
+        .addInterceptor(headerBrowser)
         .build()
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -95,8 +122,15 @@ class ViaggiaTrenoClient {
             val request = Request.Builder().url(url).build()
             val response = client.newCall(request).execute()
 
+            // Un codice HTTP non-2xx qui NON significa "treno inesistente":
+            // tipicamente e' il server/CDN che rifiuta la richiesta (es. 403
+            // anti-bot, 5xx server giu'). Va segnalato come errore di rete, non
+            // mascherato da "non trovato", cosi' il problema resta diagnosticabile.
             if (!response.isSuccessful) {
-                return TrainResult.NotFound("Nessuna corsa trovata per il treno $numeroTreno")
+                val codice = response.code
+                response.close()
+                Log.w(TAG_API, "cercaNumeroTreno: HTTP $codice per $url")
+                return TrainResult.NetworkError("Il servizio ha risposto con errore $codice")
             }
 
             val body = response.body?.string()?.trim()
