@@ -87,21 +87,31 @@ class TabelloneViewModel(application: Application) : AndroidViewModel(applicatio
             suggerimenti = emptyList()
         )
 
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { stazioneRecenteDao.salva(StazioneRecente(nome = nome)) }
-            caricaStazioniRecenti()
-        }
-
         jobAutoRefresh?.cancel()
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { client.autocompletaStazione(nome) }
             if (result is TrainResult.Success && result.data.isNotEmpty()) {
-                val cod = result.data.first().codice
-                _uiState.value = _uiState.value.copy(codStazioneSelezionata = cod)
-                caricaTabellone(cod, nome)
-                avviaAutoRefresh(cod, nome)
+                // Adotta il nome ufficiale ViaggiaTreno (es. "COMO S. GIOVANNI"
+                // anche se l'utente ha scritto "Como San Giovanni"), cosi'
+                // tabellone e stazioni recenti restano coerenti
+                val stazione = result.data.first()
+                _uiState.value = _uiState.value.copy(
+                    nomeStazioneSelezionata = stazione.nome,
+                    codStazioneSelezionata = stazione.codice
+                )
+                withContext(Dispatchers.IO) { stazioneRecenteDao.salva(StazioneRecente(nome = stazione.nome)) }
+                caricaStazioniRecenti()
+                caricaTabellone(stazione.codice, stazione.nome)
+                avviaAutoRefresh(stazione.codice, stazione.nome)
             } else {
-                _uiState.value = _uiState.value.copy(messaggio = "Stazione non trovata")
+                // Distingue l'errore di rete (il servizio risponde con errore)
+                // da "stazione davvero non trovata", per diagnosi piu' chiare
+                val messaggio = if (result is TrainResult.NetworkError) {
+                    "Servizio non raggiungibile. Riprova."
+                } else {
+                    "Stazione non trovata"
+                }
+                _uiState.value = _uiState.value.copy(messaggio = messaggio)
             }
         }
     }

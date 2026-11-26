@@ -8,6 +8,7 @@ import kotlinx.serialization.json.contentOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 private const val TAG_API = "ViaggiaTrenoAPI"
@@ -245,30 +246,82 @@ class ViaggiaTrenoClient {
      * Cerca il codice di una stazione dal suo nome (parziale).
      * Endpoint: autocompletaStazione/{nome} → righe tipo "MILANO CENTRALE|S01700"
      */
+    /**
+     * Genera le varianti di ricerca per un nome stazione. ViaggiaTreno usa
+     * nomi ufficiali con abbreviazioni incoerenti ("COMO S. GIOVANNI" ma
+     * "SAN BENEDETTO DEL TRONTO"), quindi si prova sia la forma digitata sia
+     * le conversioni San/Santa/Santo <-> "S." e si uniscono i risultati.
+     * Se le varianti coincidono (nessun San/S. nel testo) la chiamata resta una.
+     */
+    private fun variantiRicerca(testo: String): List<String> {
+        val pulito = testo.trim().replace(Regex("\\s+"), " ")
+        val varianti = linkedSetOf(pulito)
+        varianti.add(
+            pulito
+                .replace(Regex("(?i)\\bsan\\b"), "s.")
+                .replace(Regex("(?i)\\bsanta\\b"), "s.")
+                .replace(Regex("(?i)\\bsanto\\b"), "s.")
+        )
+        varianti.add(pulito.replace(Regex("(?i)\\bs\\.\\s*"), "san "))
+        return varianti.toList()
+    }
+
+    /**
+     * Endpoint: autocompletaStazione/{nome} -> righe tipo "MILANO CENTRALE|S01700".
+     * Prova tutte le varianti del testo (San/S.) e unisce i risultati.
+     * Il nome viene URL-encoded: senza, spazi e accenti ("Milano Centrale",
+     * "Reggio Emilia") rompono la richiesta e la stazione non viene trovata.
+     */
     fun autocompletaStazione(nome: String): TrainResult<List<StazioneAutocomplete>> {
-        val url = "$BASE_URL/autocompletaStazione/${nome.trim()}"
+        val trovate = LinkedHashMap<String, StazioneAutocomplete>()
+        var erroreRete: TrainResult.NetworkError? = null
+
+        for (variante in variantiRicerca(nome)) {
+            when (val esito = chiamataAutocompleta(variante)) {
+                is TrainResult.Success -> esito.data.forEach { staz ->
+                    trovate.putIfAbsent(staz.codice, staz)
+                }
+                is TrainResult.NetworkError -> erroreRete = esito
+                else -> { /* NotFound/NoData: si prova la variante successiva */ }
+            }
+        }
+
+        return when {
+            trovate.isNotEmpty() -> TrainResult.Success(trovate.values.toList())
+            erroreRete != null -> erroreRete
+            else -> TrainResult.NotFound("Nessuna stazione trovata per \"$nome\"")
+        }
+    }
+
+    private fun chiamataAutocompleta(testo: String): TrainResult<List<StazioneAutocomplete>> {
+        // URL-encoding del nome: spazi e accenti nel path HTTP vanno codificati
+        val nomeEncoded = URLEncoder.encode(testo, "UTF-8").replace("+", "%20")
+        val url = "$BASE_URL/autocompletaStazione/$nomeEncoded"
         return try {
             val request = Request.Builder().url(url).build()
             val response = client.newCall(request).execute()
 
             if (!response.isSuccessful) {
-                return TrainResult.NotFound("Nessuna stazione trovata per \"$nome\"")
+                val codice = response.code
+                response.close()
+                Log.w(TAG_API, "autocompletaStazione: HTTP $codice per $url")
+                return TrainResult.NetworkError("Il servizio ha risposto con errore $codice")
             }
 
             val body = response.body?.string()?.trim()
             if (body.isNullOrEmpty()) {
-                return TrainResult.NotFound("Nessuna stazione trovata per \"$nome\"")
+                return TrainResult.NotFound("Nessuna stazione trovata per \"$testo\"")
             }
 
             val stazioni = body.lines().mapNotNull { riga ->
                 val parts = riga.split("|")
-                if (parts.size >= 2) {
+                if (parts.size >= 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
                     StazioneAutocomplete(nome = parts[0].trim(), codice = parts[1].trim())
                 } else null
             }
 
             if (stazioni.isEmpty()) {
-                TrainResult.NotFound("Nessuna stazione trovata per \"$nome\"")
+                TrainResult.NotFound("Nessuna stazione trovata per \"$testo\"")
             } else {
                 TrainResult.Success(stazioni)
             }
